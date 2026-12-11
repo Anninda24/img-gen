@@ -258,6 +258,15 @@ button {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
+.model-chip.locked {
+  opacity: 0.65;
+  border-style: dashed;
+}
+
+.model-chip.locked:hover {
+  opacity: 0.9;
+}
+
 .status-dot {
   width: 8px;
   height: 8px;

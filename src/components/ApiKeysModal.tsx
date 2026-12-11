@@ -44,9 +44,9 @@ export function ApiKeysModal({
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <KeyRound size={18} />
             <div>
-              <h2>API Keys (Optional)</h2>
+              <h2>API Keys</h2>
               <p className="brand-sub">
-                Models without a key run in Demo Mode. Keys are saved locally in your browser.
+                Free models work without billing. Paid API models unlock once you add a key.
               </p>
             </div>
           </div>

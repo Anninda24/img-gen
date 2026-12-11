@@ -55,7 +55,8 @@ export function LimitsModal({
             const used = usage[model.id] ?? 0;
             const cap = model.limits.sessionDailyCap;
             const pct = Math.min(100, Math.round((used / cap) * 100));
-            const isLive = !model.requiresKey || serverConfigured[model.id] || hasClientKey(model.id);
+            const hasKey = !model.requiresKey || serverConfigured[model.id] || hasClientKey(model.id);
+            const isLocked = model.accessTier === "paid" && !hasKey;
 
             return (
               <div key={model.id} className="limit-card">
@@ -64,8 +65,16 @@ export function LimitsModal({
                     <span className="status-dot" style={{ background: model.accentColor }} />
                     <span>{model.name}</span>
                   </div>
-                  <span className={`badge ${isLive ? "badge-live" : "badge-demo"}`}>
-                    {!model.requiresKey ? "Free · No Key" : isLive ? "Live Key" : "Demo Mode"}
+                  <span className={`badge ${isLocked ? "" : hasKey ? "badge-live" : "badge-demo"}`}>
+                    {isLocked
+                      ? "Paid API · Locked"
+                      : !model.requiresKey
+                      ? "Free · No Key"
+                      : model.accessTier === "paid"
+                      ? "Paid · Unlocked"
+                      : hasKey
+                      ? "Free · Key Set"
+                      : "Demo Mode"}
                   </span>
                 </div>
 

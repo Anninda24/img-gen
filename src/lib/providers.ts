@@ -47,7 +47,6 @@ export function buildDemoImage(
     gemini: ["#0f172a", "#1d4ed8", "#38bdf8", "#e0f2fe"],
     leonardo: ["#181024", "#6d28d9", "#d946ef", "#fde68a"],
     seedance: ["#042f2e", "#0891b2", "#22d3ee", "#a7f3d0"],
-    canva: ["#0f292e", "#00a8b5", "#7c3aed", "#fef08a"],
   };
 
   const [bg, c1, c2, c3] = palettes[modelId];
@@ -275,32 +274,6 @@ export async function generateWithSeedance(
     };
   }
   throw new Error("Seedance API returned no image output.");
-}
-
-export async function generateWithCanva(
-  prompt: string,
-  aspectRatio: AspectRatio,
-  apiKey: string
-): Promise<ProviderOutput> {
-  const { width, height } = getDimensionsForAspect(aspectRatio);
-  const res = await fetch("https://api.canva.com/rest/v1/autofills", {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-    },
-  });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(
-      `Canva Connect API (${res.status}): Verify Pro/Teams/Enterprise OAuth token. ${errText.slice(0, 160)}`
-    );
-  }
-
-  // Canva Connect image generation requires an app/enterprise integration; surface guidance clearly.
-  throw new Error(
-    `Canva Connect token verified, but direct CRAFT-1 text-to-image requires a Canva Enterprise/App Image Generation endpoint (prompt: "${prompt.slice(0, 40)}").`
-  );
 }
 
 export async function generateWithPollinations(

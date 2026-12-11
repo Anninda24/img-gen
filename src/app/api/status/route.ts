@@ -9,7 +9,6 @@ export async function GET() {
     gemini: Boolean(process.env.GEMINI_API_KEY),
     leonardo: Boolean(process.env.LEONARDO_API_KEY),
     seedance: Boolean(process.env.SEEDANCE_API_KEY),
-    canva: Boolean(process.env.CANVA_ACCESS_TOKEN),
   };
   return NextResponse.json({ configured });
 }

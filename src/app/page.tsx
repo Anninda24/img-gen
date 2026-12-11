@@ -7,6 +7,7 @@ import {
   Gauge,
   KeyRound,
   LayoutGrid,
+  Lock,
   RefreshCw,
   Sparkles,
   Trash2,
@@ -39,7 +40,6 @@ const INITIAL_USAGE: UsageCounts = {
   gemini: 0,
   leonardo: 0,
   seedance: 0,
-  canva: 0,
 };
 
 function todayKey() {
@@ -52,8 +52,6 @@ export default function HomePage() {
   const [selectedModels, setSelectedModels] = useState<ModelId[]>([
     "pollinations-flux",
     "huggingface",
-    "gemini",
-    "leonardo",
   ]);
   const [currentRun, setCurrentRun] = useState<ComparisonRun | null>(null);
   const [history, setHistory] = useState<ComparisonRun[]>([]);
@@ -71,7 +69,6 @@ export default function HomePage() {
     gemini: false,
     leonardo: false,
     seedance: false,
-    canva: false,
   });
   const [usage, setUsage] = useState<UsageCounts>(INITIAL_USAGE);
 
@@ -142,7 +139,21 @@ export default function HomePage() {
     localStorage.setItem("model-api-keys", JSON.stringify(next));
   }
 
+  function hasClientKey(id: ModelId) {
+    return Boolean(apiKeys[id]?.trim());
+  }
+
+  function isModelLocked(id: ModelId) {
+    const model = MODEL_MAP[id];
+    if (!model || model.accessTier === "free") return false;
+    return !serverConfigured[id] && !hasClientKey(id);
+  }
+
   function toggleModel(id: ModelId) {
+    if (isModelLocked(id)) {
+      setKeysOpen(true);
+      return;
+    }
     setSelectedModels((prev) =>
       prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id]
     );
@@ -291,10 +302,6 @@ export default function HomePage() {
 
   const readyCount = orderedResults.filter((r) => r.status === "done").length;
 
-  function hasClientKey(id: ModelId) {
-    return Boolean(apiKeys[id]?.trim());
-  }
-
   function downloadImage(url: string, modelId: ModelId) {
     const a = document.createElement("a");
     a.href = url;
@@ -310,7 +317,7 @@ export default function HomePage() {
           <div>
             <h1 className="brand-title">ModelCompare</h1>
             <p className="brand-sub">
-              One prompt · Compare Pollinations, Hugging Face, Gemini, Leonardo, Seedance &amp; Canva
+              One prompt · Compare free AI image models side-by-side (unlock paid APIs with a key)
             </p>
           </div>
         </div>
@@ -334,25 +341,34 @@ export default function HomePage() {
         <div className="model-selector-row">
           <div className="model-chips">
             {MODELS.map((model) => {
-              const selected = selectedModels.includes(model.id);
-              const isLive = serverConfigured[model.id] || hasClientKey(model.id);
+              const locked = isModelLocked(model.id);
+              const selected = !locked && selectedModels.includes(model.id);
+              const isLive = !model.requiresKey || serverConfigured[model.id] || hasClientKey(model.id);
               const used = usage[model.id] ?? 0;
 
               return (
                 <button
                   key={model.id}
                   type="button"
-                  className={`model-chip ${selected ? "selected" : ""}`}
+                  className={`model-chip ${selected ? "selected" : ""} ${locked ? "locked" : ""}`}
                   onClick={() => toggleModel(model.id)}
-                  title={`${model.name} — ${isLive ? "Live API Key" : "Demo Mode"}`}
+                  title={
+                    locked
+                      ? `${model.name} requires a paid API key — click to add key in API Keys`
+                      : `${model.name} — ${isLive ? "Live" : "Demo Mode"}`
+                  }
                 >
-                  <span
-                    className="status-dot"
-                    style={{ background: selected ? model.accentColor : "var(--text-faint)" }}
-                  />
+                  {locked ? (
+                    <Lock size={12} style={{ color: "var(--text-faint)", flexShrink: 0 }} />
+                  ) : (
+                    <span
+                      className="status-dot"
+                      style={{ background: selected ? model.accentColor : "var(--text-faint)" }}
+                    />
+                  )}
                   <span>{model.shortName}</span>
                   <span className="chip-quota">
-                    {used}/{model.limits.sessionDailyCap}
+                    {locked ? "Paid" : `${used}/${model.limits.sessionDailyCap}`}
                   </span>
                 </button>
               );
@@ -363,9 +379,13 @@ export default function HomePage() {
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={() => setSelectedModels(MODELS.map((m) => m.id))}
+              onClick={() =>
+                setSelectedModels(
+                  MODELS.filter((m) => !isModelLocked(m.id)).map((m) => m.id)
+                )
+              }
             >
-              All
+              All Free/Unlocked
             </button>
             <button
               type="button"

@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { MODEL_MAP } from "@/lib/models";
 import {
   buildDemoImage,
-  generateWithCanva,
   generateWithGemini,
   generateWithHuggingFace,
   generateWithLeonardo,
@@ -24,7 +23,6 @@ const ENV_KEY_MAP: Partial<Record<ModelId, string>> = {
   gemini: "GEMINI_API_KEY",
   leonardo: "LEONARDO_API_KEY",
   seedance: "SEEDANCE_API_KEY",
-  canva: "CANVA_ACCESS_TOKEN",
 };
 
 export async function POST(request: Request) {
@@ -56,6 +54,13 @@ export async function POST(request: Request) {
     const resolvedKey =
       (body.apiKey ?? "").trim() || (envName ? process.env[envName] : "") || "";
 
+    if (model.accessTier === "paid" && !resolvedKey) {
+      return NextResponse.json(
+        { error: `${model.name} is locked. Add ${model.keyLabel} in API Keys to unlock.` },
+        { status: 403 }
+      );
+    }
+
     if ((model.requiresKey && !resolvedKey) || body.forceDemo) {
       await new Promise((r) => setTimeout(r, 350));
       const demo = buildDemoImage(modelId, prompt, aspectRatio);
@@ -81,9 +86,6 @@ export async function POST(request: Request) {
         break;
       case "seedance":
         result = await generateWithSeedance(prompt, aspectRatio, resolvedKey);
-        break;
-      case "canva":
-        result = await generateWithCanva(prompt, aspectRatio, resolvedKey);
         break;
     }
 

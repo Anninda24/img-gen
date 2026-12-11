@@ -4,12 +4,13 @@ export type ModelId =
   | "huggingface"
   | "gemini"
   | "leonardo"
-  | "seedance"
-  | "canva";
+  | "seedance";
 
 export type AspectRatio = "1:1" | "16:9" | "9:16" | "4:3";
 
 export type ThemeMode = "system" | "light" | "dark";
+
+export type AccessTier = "free" | "paid";
 
 export interface ModelLimits {
   freeTierSummary: string;
@@ -30,6 +31,7 @@ export interface ModelConfig {
   provider: string;
   tagline: string;
   accentColor: string;
+  accessTier: AccessTier;
   requiresKey: boolean;
   keyLabel: string;
   keyPlaceholder: string;
