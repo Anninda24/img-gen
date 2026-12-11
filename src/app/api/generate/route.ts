@@ -1,0 +1,95 @@
+import { NextResponse } from "next/server";
+import { MODEL_MAP } from "@/lib/models";
+import {
+  buildDemoImage,
+  generateWithCanva,
+  generateWithGemini,
+  generateWithHuggingFace,
+  generateWithLeonardo,
+  generateWithPollinations,
+  generateWithSeedance,
+} from "@/lib/providers";
+import type { AspectRatio, ModelId } from "@/lib/types";
+
+interface GenerateRequestBody {
+  modelId?: ModelId;
+  prompt?: string;
+  aspectRatio?: AspectRatio;
+  apiKey?: string;
+  forceDemo?: boolean;
+}
+
+const ENV_KEY_MAP: Partial<Record<ModelId, string>> = {
+  huggingface: "HF_API_KEY",
+  gemini: "GEMINI_API_KEY",
+  leonardo: "LEONARDO_API_KEY",
+  seedance: "SEEDANCE_API_KEY",
+  canva: "CANVA_ACCESS_TOKEN",
+};
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as GenerateRequestBody;
+    const modelId = body.modelId;
+    const prompt = (body.prompt ?? "").trim();
+    const aspectRatio: AspectRatio = body.aspectRatio ?? "1:1";
+
+    if (!modelId || !(modelId in MODEL_MAP)) {
+      return NextResponse.json({ error: "Invalid modelId" }, { status: 400 });
+    }
+
+    if (!prompt) {
+      return NextResponse.json({ error: "Prompt is required" }, { status: 400 });
+    }
+
+    const model = MODEL_MAP[modelId];
+    if (prompt.length > model.limits.maxPromptLength) {
+      return NextResponse.json(
+        {
+          error: `Prompt exceeds ${model.name} limit of ${model.limits.maxPromptLength} characters.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const envName = ENV_KEY_MAP[modelId];
+    const resolvedKey =
+      (body.apiKey ?? "").trim() || (envName ? process.env[envName] : "") || "";
+
+    if ((model.requiresKey && !resolvedKey) || body.forceDemo) {
+      await new Promise((r) => setTimeout(r, 350));
+      const demo = buildDemoImage(modelId, prompt, aspectRatio);
+      return NextResponse.json(demo);
+    }
+
+    let result;
+    switch (modelId) {
+      case "pollinations-flux":
+        result = await generateWithPollinations(prompt, aspectRatio, "flux");
+        break;
+      case "pollinations-turbo":
+        result = await generateWithPollinations(prompt, aspectRatio, "turbo");
+        break;
+      case "huggingface":
+        result = await generateWithHuggingFace(prompt, aspectRatio, resolvedKey);
+        break;
+      case "gemini":
+        result = await generateWithGemini(prompt, aspectRatio, resolvedKey);
+        break;
+      case "leonardo":
+        result = await generateWithLeonardo(prompt, aspectRatio, resolvedKey);
+        break;
+      case "seedance":
+        result = await generateWithSeedance(prompt, aspectRatio, resolvedKey);
+        break;
+      case "canva":
+        result = await generateWithCanva(prompt, aspectRatio, resolvedKey);
+        break;
+    }
+
+    return NextResponse.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unknown generation error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
