@@ -13,6 +13,14 @@ export const MODELS: ModelConfig[] = [
     keyLabel: "No key needed",
     keyPlaceholder: "No API key required",
     docsUrl: "https://pollinations.ai/",
+    defaultVariant: "flux",
+    variants: [
+      { id: "flux", label: "Flux (Default)" },
+      { id: "flux-realism", label: "Flux Realism" },
+      { id: "flux-anime", label: "Flux Anime" },
+      { id: "flux-3d", label: "Flux 3D" },
+      { id: "flux-cablyai", label: "Flux CablyAI" },
+    ],
     limits: {
       freeTierSummary: "100% free public endpoint with no API key or account required.",
       apiTierSummary: "Public GET image endpoint (Free)",
@@ -37,6 +45,11 @@ export const MODELS: ModelConfig[] = [
     keyLabel: "No key needed",
     keyPlaceholder: "No API key required",
     docsUrl: "https://pollinations.ai/",
+    defaultVariant: "turbo",
+    variants: [
+      { id: "turbo", label: "SDXL Turbo" },
+      { id: "any-dark", label: "Any Dark" },
+    ],
     limits: {
       freeTierSummary: "100% free public endpoint with no API key or account required.",
       apiTierSummary: "Public GET image endpoint (Free)",
@@ -61,6 +74,13 @@ export const MODELS: ModelConfig[] = [
     keyLabel: "HF_API_KEY",
     keyPlaceholder: "hf_...",
     docsUrl: "https://huggingface.co/settings/tokens",
+    defaultVariant: "fal-ai/flux/schnell",
+    variants: [
+      { id: "fal-ai/flux/schnell", label: "FLUX.1-schnell" },
+      { id: "fal-ai/z-image/turbo", label: "Z-Image Turbo" },
+      { id: "fal-ai/qwen-image", label: "Qwen-Image" },
+      { id: "fal-ai/fast-sdxl", label: "Fast SDXL" },
+    ],
     limits: {
       freeTierSummary: "Free Hugging Face account token includes monthly Inference Providers credits.",
       apiTierSummary: "Hugging Face Inference API (Free tier / PRO)",
@@ -85,6 +105,12 @@ export const MODELS: ModelConfig[] = [
     keyLabel: "GEMINI_API_KEY",
     keyPlaceholder: "AIzaSy...",
     docsUrl: "https://aistudio.google.com/apikey",
+    defaultVariant: "gemini-2.5-flash-image",
+    variants: [
+      { id: "gemini-2.5-flash-image", label: "Gemini 2.5 Flash" },
+      { id: "gemini-2.0-flash-preview-image-generation", label: "Gemini 2.0 Flash Preview" },
+      { id: "imagen-3.0-generate-002", label: "Imagen 3" },
+    ],
     limits: {
       freeTierSummary: "No free API image quota (limit: 0 on unbilled tier). Requires billing enabled.",
       apiTierSummary: "Google AI Studio API Key (Pay-as-you-go / Tier 1)",
@@ -109,6 +135,13 @@ export const MODELS: ModelConfig[] = [
     keyLabel: "LEONARDO_API_KEY",
     keyPlaceholder: "Bearer token from Leonardo API",
     docsUrl: "https://app.leonardo.ai/api-access",
+    defaultVariant: "6b645e3a-d64f-4341-a6d8-7a3690fbf042",
+    variants: [
+      { id: "6b645e3a-d64f-4341-a6d8-7a3690fbf042", label: "Leonardo Phoenix 1.0" },
+      { id: "aa77f04e-3eec-4034-9c07-d0f61964a425", label: "Leonardo Kino XL" },
+      { id: "b24e16ff-06e3-43eb-8d33-4416c2d75876", label: "Leonardo Lightning XL" },
+      { id: "e71a1c2f-4f80-4800-934f-2c68979d8cc8", label: "Leonardo Anime XL" },
+    ],
     limits: {
       freeTierSummary: "No free API tier (web app gives 150 tokens/day, API is pay-as-you-go).",
       apiTierSummary: "Leonardo Production API (Pay-as-you-go token balance)",
@@ -133,6 +166,11 @@ export const MODELS: ModelConfig[] = [
     keyLabel: "SEEDANCE_API_KEY",
     keyPlaceholder: "BytePlus / Ark API key",
     docsUrl: "https://dreamina.capcut.com/",
+    defaultVariant: "seedream-3-0-t2i-250415",
+    variants: [
+      { id: "seedream-3-0-t2i-250415", label: "Seedream 3.0" },
+      { id: "seedream-4-0-250828", label: "Seedream 4.0" },
+    ],
     limits: {
       freeTierSummary: "No free API tier (Dreamina web has trial credits; BytePlus API requires balance).",
       apiTierSummary: "BytePlus ModelArk / Dreamina API (Credit-based)",

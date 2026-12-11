@@ -12,6 +12,7 @@ import type { AspectRatio, ModelId } from "@/lib/types";
 
 interface GenerateRequestBody {
   modelId?: ModelId;
+  modelVariant?: string;
   prompt?: string;
   aspectRatio?: AspectRatio;
   apiKey?: string;
@@ -67,25 +68,28 @@ export async function POST(request: Request) {
       return NextResponse.json(demo);
     }
 
+    const variant =
+      model.variants.find((v) => v.id === body.modelVariant)?.id || model.defaultVariant;
+
     let result;
     switch (modelId) {
       case "pollinations-flux":
-        result = await generateWithPollinations(prompt, aspectRatio, "flux");
+        result = await generateWithPollinations(prompt, aspectRatio, variant);
         break;
       case "pollinations-turbo":
-        result = await generateWithPollinations(prompt, aspectRatio, "turbo");
+        result = await generateWithPollinations(prompt, aspectRatio, variant);
         break;
       case "huggingface":
-        result = await generateWithHuggingFace(prompt, aspectRatio, resolvedKey);
+        result = await generateWithHuggingFace(prompt, aspectRatio, resolvedKey, variant);
         break;
       case "gemini":
-        result = await generateWithGemini(prompt, aspectRatio, resolvedKey);
+        result = await generateWithGemini(prompt, aspectRatio, resolvedKey, variant);
         break;
       case "leonardo":
-        result = await generateWithLeonardo(prompt, aspectRatio, resolvedKey);
+        result = await generateWithLeonardo(prompt, aspectRatio, resolvedKey, variant);
         break;
       case "seedance":
-        result = await generateWithSeedance(prompt, aspectRatio, resolvedKey);
+        result = await generateWithSeedance(prompt, aspectRatio, resolvedKey, variant);
         break;
     }
 

@@ -24,6 +24,11 @@ export interface ModelLimits {
   supportedAspectRatios: AspectRatio[];
 }
 
+export interface ModelVariant {
+  id: string;
+  label: string;
+}
+
 export interface ModelConfig {
   id: ModelId;
   name: string;
@@ -36,6 +41,8 @@ export interface ModelConfig {
   keyLabel: string;
   keyPlaceholder: string;
   docsUrl: string;
+  defaultVariant: string;
+  variants: ModelVariant[];
   limits: ModelLimits;
 }
 
@@ -43,6 +50,8 @@ export type GenerationStatus = "idle" | "generating" | "done" | "error";
 
 export interface GeneratedResult {
   modelId: ModelId;
+  variantId?: string;
+  variantLabel?: string;
   status: GenerationStatus;
   imageUrl?: string;
   mode?: "live" | "demo";
@@ -59,6 +68,7 @@ export interface ComparisonRun {
   aspectRatio: AspectRatio;
   createdAt: number;
   selectedModels: ModelId[];
+  selectedVariants?: Partial<Record<ModelId, string>>;
   results: Record<ModelId, GeneratedResult>;
 }
 

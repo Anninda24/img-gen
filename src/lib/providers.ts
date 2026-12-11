@@ -98,79 +98,99 @@ export function buildDemoImage(
 export async function generateWithGemini(
   prompt: string,
   aspectRatio: AspectRatio,
-  apiKey: string
+  apiKey: string,
+  variant = "gemini-2.5-flash-image"
 ): Promise<ProviderOutput> {
   const { width, height } = getDimensionsForAspect(aspectRatio);
-  const modelsToTry = [
-    "gemini-2.5-flash-image",
-    "gemini-2.0-flash-preview-image-generation",
-  ];
 
-  let lastError = "Gemini API request failed.";
-
-  for (const modelName of modelsToTry) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  if (variant.startsWith("imagen-")) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(variant)}:predict?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              {
-                text: `Generate an image in ${aspectRatio} aspect ratio: ${prompt}`,
-              },
-            ],
-          },
-        ],
-        generationConfig: {
-          responseModalities: ["IMAGE", "TEXT"],
-        },
+        instances: [{ prompt }],
+        parameters: { sampleCount: 1, aspectRatio },
       }),
       signal: AbortSignal.timeout(25_000),
     });
 
     if (!res.ok) {
       const errText = await res.text();
-      lastError = `Gemini API (${res.status}): ${errText.slice(0, 240)}`;
-      if (res.status === 404) {
-        continue;
-      }
-      throw new Error(lastError);
+      throw new Error(`Gemini Imagen (${res.status}): ${errText.slice(0, 240)}`);
     }
 
     const data = (await res.json()) as {
-      candidates?: Array<{
-        content?: {
-          parts?: Array<{
-            inlineData?: { mimeType?: string; data?: string };
-          }>;
-        };
-      }>;
+      predictions?: Array<{ bytesBase64Encoded?: string; mimeType?: string }>;
     };
-
-    const parts = data.candidates?.[0]?.content?.parts ?? [];
-    const imagePart = parts.find((p) => p.inlineData?.data);
-    if (!imagePart?.inlineData?.data) {
-      throw new Error("Gemini API returned no image data for this prompt.");
+    const pred = data.predictions?.[0];
+    if (!pred?.bytesBase64Encoded) {
+      throw new Error("Imagen API returned no image data.");
     }
-
-    const mimeType = imagePart.inlineData.mimeType || "image/png";
     return {
-      imageUrl: `data:${mimeType};base64,${imagePart.inlineData.data}`,
+      imageUrl: `data:${pred.mimeType || "image/png"};base64,${pred.bytesBase64Encoded}`,
       mode: "live",
       width,
       height,
     };
   }
 
-  throw new Error(lastError);
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(variant)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [
+            {
+              text: `Generate an image in ${aspectRatio} aspect ratio: ${prompt}`,
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        responseModalities: ["IMAGE", "TEXT"],
+      },
+    }),
+    signal: AbortSignal.timeout(25_000),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Gemini API (${res.status}): ${errText.slice(0, 240)}`);
+  }
+
+  const data = (await res.json()) as {
+    candidates?: Array<{
+      content?: {
+        parts?: Array<{
+          inlineData?: { mimeType?: string; data?: string };
+        }>;
+      };
+    }>;
+  };
+
+  const parts = data.candidates?.[0]?.content?.parts ?? [];
+  const imagePart = parts.find((p) => p.inlineData?.data);
+  if (!imagePart?.inlineData?.data) {
+    throw new Error("Gemini API returned no image data for this prompt.");
+  }
+
+  const mimeType = imagePart.inlineData.mimeType || "image/png";
+  return {
+    imageUrl: `data:${mimeType};base64,${imagePart.inlineData.data}`,
+    mode: "live",
+    width,
+    height,
+  };
 }
 
 export async function generateWithLeonardo(
   prompt: string,
   aspectRatio: AspectRatio,
-  apiKey: string
+  apiKey: string,
+  variant = "6b645e3a-d64f-4341-a6d8-7a3690fbf042"
 ): Promise<ProviderOutput> {
   const { width, height } = getDimensionsForAspect(aspectRatio);
   const createRes = await fetch("https://cloud.leonardo.ai/api/rest/v1/generations", {
@@ -181,6 +201,7 @@ export async function generateWithLeonardo(
     },
     body: JSON.stringify({
       prompt,
+      modelId: variant,
       width,
       height,
       num_images: 1,
@@ -233,7 +254,8 @@ export async function generateWithLeonardo(
 export async function generateWithSeedance(
   prompt: string,
   aspectRatio: AspectRatio,
-  apiKey: string
+  apiKey: string,
+  variant = "seedream-3-0-t2i-250415"
 ): Promise<ProviderOutput> {
   const { width, height } = getDimensionsForAspect(aspectRatio);
   const res = await fetch(
@@ -245,7 +267,7 @@ export async function generateWithSeedance(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "seedream-3-0-t2i-250415",
+        model: variant,
         prompt,
         size: `${width}x${height}`,
         response_format: "url",
@@ -279,13 +301,13 @@ export async function generateWithSeedance(
 export async function generateWithPollinations(
   prompt: string,
   aspectRatio: AspectRatio,
-  variant: "flux" | "turbo"
+  variant = "flux"
 ): Promise<ProviderOutput> {
   const { width, height } = getDimensionsForAspect(aspectRatio);
   const seed = Math.floor(Math.random() * 1_000_000);
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(
     prompt
-  )}?width=${width}&height=${height}&model=${variant}&seed=${seed}&nologo=true`;
+  )}?width=${width}&height=${height}&model=${encodeURIComponent(variant)}&seed=${seed}&nologo=true`;
 
   const res = await fetch(url, { signal: AbortSignal.timeout(25_000) });
   if (!res.ok) {
@@ -316,13 +338,13 @@ export async function generateWithPollinations(
 export async function generateWithHuggingFace(
   prompt: string,
   aspectRatio: AspectRatio,
-  apiKey: string
+  apiKey: string,
+  variant = "fal-ai/flux/schnell"
 ): Promise<ProviderOutput> {
   const { width, height } = getDimensionsForAspect(aspectRatio);
 
-  // Try FLUX.1-schnell via HF Inference Provider (fal-ai)
   const falRes = await fetch(
-    "https://router.huggingface.co/fal-ai/fal-ai/flux/schnell",
+    `https://router.huggingface.co/fal-ai/${variant}`,
     {
       method: "POST",
       headers: {

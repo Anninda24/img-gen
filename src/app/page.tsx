@@ -42,6 +42,14 @@ const INITIAL_USAGE: UsageCounts = {
   seedance: 0,
 };
 
+const INITIAL_VARIANTS: Record<ModelId, string> = MODELS.reduce(
+  (acc, m) => {
+    acc[m.id] = m.defaultVariant;
+    return acc;
+  },
+  {} as Record<ModelId, string>
+);
+
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -53,6 +61,7 @@ export default function HomePage() {
     "pollinations-flux",
     "huggingface",
   ]);
+  const [selectedVariants, setSelectedVariants] = useState<Record<ModelId, string>>(INITIAL_VARIANTS);
   const [currentRun, setCurrentRun] = useState<ComparisonRun | null>(null);
   const [history, setHistory] = useState<ComparisonRun[]>([]);
   const [viewMode, setViewMode] = useState<"grid" | "slider">("grid");
@@ -76,6 +85,11 @@ export default function HomePage() {
     try {
       const savedKeys = localStorage.getItem("model-api-keys");
       if (savedKeys) setApiKeys(JSON.parse(savedKeys) as ApiKeysMap);
+
+      const savedVariants = localStorage.getItem("selected-model-variants");
+      if (savedVariants) {
+        setSelectedVariants({ ...INITIAL_VARIANTS, ...(JSON.parse(savedVariants) as Partial<Record<ModelId, string>>) });
+      }
 
       const savedHistory = localStorage.getItem("compare-history");
       if (savedHistory) {
@@ -164,16 +178,24 @@ export default function HomePage() {
     return Object.values(currentRun.results).some((r) => r.status === "generating");
   }, [currentRun]);
 
-  async function runSingleModel(runId: string, modelId: ModelId, text: string, ratio: AspectRatio) {
+  async function runSingleModel(
+    runId: string,
+    modelId: ModelId,
+    text: string,
+    ratio: AspectRatio,
+    variantId: string
+  ) {
     const started = performance.now();
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 35_000);
+    const variantObj = MODEL_MAP[modelId].variants.find((v) => v.id === variantId);
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           modelId,
+          modelVariant: variantId,
           prompt: text,
           aspectRatio: ratio,
           apiKey: apiKeys[modelId] || undefined,
@@ -198,6 +220,8 @@ export default function HomePage() {
 
       const updatedResult: GeneratedResult = {
         modelId,
+        variantId,
+        variantLabel: variantObj?.label,
         status: "done",
         imageUrl: data.imageUrl,
         mode: data.mode,
@@ -230,6 +254,8 @@ export default function HomePage() {
             ...prev.results,
             [modelId]: {
               modelId,
+              variantId,
+              variantLabel: variantObj?.label,
               status: "error",
               error: message,
               durationMs,
@@ -272,8 +298,12 @@ export default function HomePage() {
 
     const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const initialResults = {} as Record<ModelId, GeneratedResult>;
+    const runVariants: Partial<Record<ModelId, string>> = {};
     for (const id of selectedModels) {
-      initialResults[id] = { modelId: id, status: "generating" };
+      const vId = selectedVariants[id] || MODEL_MAP[id].defaultVariant;
+      const vLabel = MODEL_MAP[id].variants.find((v) => v.id === vId)?.label;
+      runVariants[id] = vId;
+      initialResults[id] = { modelId: id, variantId: vId, variantLabel: vLabel, status: "generating" };
     }
 
     const newRun: ComparisonRun = {
@@ -282,6 +312,7 @@ export default function HomePage() {
       aspectRatio,
       createdAt: Date.now(),
       selectedModels: [...selectedModels],
+      selectedVariants: runVariants,
       results: initialResults,
     };
 
@@ -289,7 +320,9 @@ export default function HomePage() {
     setViewMode("grid");
 
     await Promise.all(
-      selectedModels.map((modelId) => runSingleModel(runId, modelId, text, aspectRatio))
+      selectedModels.map((modelId) =>
+        runSingleModel(runId, modelId, text, aspectRatio, runVariants[modelId] || MODEL_MAP[modelId].defaultVariant)
+      )
     );
   }
 
@@ -301,6 +334,16 @@ export default function HomePage() {
   }, [currentRun]);
 
   const readyCount = orderedResults.filter((r) => r.status === "done").length;
+
+  function changeVariant(modelId: ModelId, variantId: string) {
+    setSelectedVariants((prev) => {
+      const next = { ...prev, [modelId]: variantId };
+      try {
+        localStorage.setItem("selected-model-variants", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }
 
   function downloadImage(url: string, modelId: ModelId) {
     const a = document.createElement("a");
@@ -396,6 +439,35 @@ export default function HomePage() {
             </button>
           </div>
         </div>
+
+        {selectedModels.length > 0 && (
+          <div className="variant-bar">
+            <span style={{ fontSize: 12, color: "var(--text-muted)", fontWeight: 500 }}>
+              Models:
+            </span>
+            {selectedModels.map((id) => {
+              const model = MODEL_MAP[id];
+              if (!model) return null;
+              return (
+                <label key={id} className="variant-item">
+                  <span className="status-dot" style={{ background: model.accentColor }} />
+                  <span style={{ color: "var(--text-muted)" }}>{model.shortName}:</span>
+                  <select
+                    className="variant-select"
+                    value={selectedVariants[id] || model.defaultVariant}
+                    onChange={(e) => changeVariant(id, e.target.value)}
+                  >
+                    {model.variants.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+          </div>
+        )}
 
         <div className="prompt-row">
           <textarea
@@ -510,6 +582,11 @@ export default function HomePage() {
                       <div className="result-model-title">
                         <span className="status-dot" style={{ background: model.accentColor }} />
                         <span>{model.name}</span>
+                        {res.variantLabel && (
+                          <span style={{ fontWeight: 400, fontSize: 11.5, color: "var(--text-muted)" }}>
+                            · {res.variantLabel}
+                          </span>
+                        )}
                       </div>
 
                       {res.status === "done" && (
@@ -544,7 +621,8 @@ export default function HomePage() {
                                 currentRun.id,
                                 res.modelId,
                                 currentRun.prompt,
-                                currentRun.aspectRatio
+                                currentRun.aspectRatio,
+                                res.variantId || currentRun.selectedVariants?.[res.modelId] || model.defaultVariant
                               )
                             }
                           >
@@ -630,6 +708,9 @@ export default function HomePage() {
                   setPrompt(run.prompt);
                   setAspectRatio(run.aspectRatio);
                   setSelectedModels(run.selectedModels);
+                  if (run.selectedVariants) {
+                    setSelectedVariants((prev) => ({ ...prev, ...run.selectedVariants }));
+                  }
                 }}
               >
                 <span className="history-prompt">{run.prompt}</span>
